@@ -1,0 +1,7 @@
+.trip_price_state.json
+.telegram_bot_config.json
+trip_monitor.log
+trip.html
+__pycache__/
+*.pyc
+.DS_Store
