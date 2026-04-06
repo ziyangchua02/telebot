@@ -1,5 +1,0 @@
-__pycache__/
-*.pyc
-.git/
-.trip_price_state.json
-.telegram_bot_config.json

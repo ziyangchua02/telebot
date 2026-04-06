@@ -18,14 +18,13 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
-SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_ORIGIN = "SIN"
 DEFAULT_DESTINATION = "KMG"
 DEFAULT_DEPART_DATE = "2026-07-18"
 DEFAULT_RETURN_DATE = "2026-07-27"
 DEFAULT_INTERVAL_MINUTES = 1
-DEFAULT_STATE_FILENAME = ".trip_price_state.json"
-DEFAULT_CONFIG_FILENAME = ".telegram_bot_config.json"
+DEFAULT_STATE_FILE = Path(__file__).with_name(".trip_price_state.json")
+DEFAULT_CONFIG_FILE = Path(__file__).with_name(".telegram_bot_config.json")
 
 SCOOT_AIRLINE_SELECTOR = 'div[data-testid="flights-name"][title="Scoot"]'
 SCOOT_PRICE_SELECTOR = '[data-testid^="flight_price_"]'
@@ -43,28 +42,6 @@ class PriceSnapshot:
     price_text: str
     fetched_at: str
     search_url: str
-
-
-def get_int_env(name: str, default: int) -> int:
-    raw_value = os.getenv(name)
-    if raw_value in (None, ""):
-        return default
-    try:
-        return int(raw_value)
-    except ValueError as exc:
-        raise RuntimeError(f"{name} must be an integer, got {raw_value!r}.") from exc
-
-
-def resolve_default_path(*, env_var_name: str, filename: str) -> Path:
-    explicit_path = os.getenv(env_var_name)
-    if explicit_path:
-        return Path(explicit_path).expanduser()
-
-    data_dir = os.getenv("TRIP_ALERT_DATA_DIR")
-    if data_dir:
-        return Path(data_dir).expanduser() / filename
-
-    return SCRIPT_DIR / filename
 
 
 def load_json_file(path: Path) -> dict[str, Any]:
@@ -87,31 +64,18 @@ def load_bot_config(path: Path) -> dict[str, Any]:
     return load_json_file(path)
 
 
-def save_bot_config(path: Path, *, token: str | None, chat_id: int | None) -> None:
-    payload: dict[str, Any] = {"telegram_chat_id": chat_id}
-    if token:
-        payload["telegram_bot_token"] = token
-    save_json_file(path, payload)
+def save_bot_config(path: Path, *, token: str, chat_id: int | None) -> None:
+    save_json_file(
+        path,
+        {
+            "telegram_bot_token": token,
+            "telegram_chat_id": chat_id,
+        },
+    )
 
 
 def parse_args() -> argparse.Namespace:
-    default_origin = os.getenv("TRIP_ALERT_ORIGIN", DEFAULT_ORIGIN)
-    default_destination = os.getenv("TRIP_ALERT_DESTINATION", DEFAULT_DESTINATION)
-    default_depart_date = os.getenv("TRIP_ALERT_DEPART_DATE", DEFAULT_DEPART_DATE)
-    default_return_date = os.getenv("TRIP_ALERT_RETURN_DATE", DEFAULT_RETURN_DATE)
-    default_interval_minutes = get_int_env(
-        "TRIP_ALERT_INTERVAL_MINUTES",
-        DEFAULT_INTERVAL_MINUTES,
-    )
-    default_state_file = resolve_default_path(
-        env_var_name="TRIP_ALERT_STATE_FILE",
-        filename=DEFAULT_STATE_FILENAME,
-    )
-    default_config_file = resolve_default_path(
-        env_var_name="TRIP_ALERT_CONFIG_FILE",
-        filename=DEFAULT_CONFIG_FILENAME,
-    )
-    config = load_bot_config(default_config_file)
+    config = load_bot_config(DEFAULT_CONFIG_FILE)
     default_token = os.getenv("TRIP_ALERT_TELEGRAM_TOKEN") or config.get(
         "telegram_bot_token", ""
     )
@@ -122,23 +86,23 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
             "Continuously monitor a Trip.com fare and send a Telegram message "
-            "with the latest Scoot price."
+            "with the latest Scoot price from your Mac."
         )
     )
-    parser.add_argument("--origin", default=default_origin, help="Origin airport code.")
+    parser.add_argument("--origin", default=DEFAULT_ORIGIN, help="Origin airport code.")
     parser.add_argument(
         "--destination",
-        default=default_destination,
+        default=DEFAULT_DESTINATION,
         help="Destination airport code.",
     )
     parser.add_argument(
         "--depart-date",
-        default=default_depart_date,
+        default=DEFAULT_DEPART_DATE,
         help="Departure date in YYYY-MM-DD format.",
     )
     parser.add_argument(
         "--return-date",
-        default=default_return_date,
+        default=DEFAULT_RETURN_DATE,
         help="Return date in YYYY-MM-DD format.",
     )
     parser.add_argument(
@@ -161,19 +125,19 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--interval-minutes",
         type=int,
-        default=default_interval_minutes,
+        default=DEFAULT_INTERVAL_MINUTES,
         help="How often to check Trip.com for a new price.",
     )
     parser.add_argument(
         "--state-file",
         type=Path,
-        default=default_state_file,
+        default=DEFAULT_STATE_FILE,
         help="Where the monitor state should be stored.",
     )
     parser.add_argument(
         "--config-file",
         type=Path,
-        default=default_config_file,
+        default=DEFAULT_CONFIG_FILE,
         help="Where the Telegram bot token and chat ID should be stored.",
     )
     parser.add_argument(
@@ -537,14 +501,13 @@ def persist_bot_config_if_needed(
     token: str,
     chat_id: int | None,
 ) -> None:
-    persisted_token = None if os.getenv("TRIP_ALERT_TELEGRAM_TOKEN") else token
     current = load_bot_config(config_file)
     if (
-        current.get("telegram_bot_token") == persisted_token
+        current.get("telegram_bot_token") == token
         and current.get("telegram_chat_id") == chat_id
     ):
         return
-    save_bot_config(config_file, token=persisted_token, chat_id=chat_id)
+    save_bot_config(config_file, token=token, chat_id=chat_id)
 
 
 def check_once(args: argparse.Namespace, state: dict[str, Any]) -> dict[str, Any]:

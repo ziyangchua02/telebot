@@ -1,6 +1,6 @@
 # Trip.com Flight Price Monitor
 
-This script watches the Scoot price on Trip.com for a round trip from `SIN` to `KMG` on `2026-07-18` to `2026-07-27` and sends the current price to your Telegram bot.
+This script watches the Scoot price on Trip.com for a round trip from `SIN` to `KMG` on `2026-07-18` to `2026-07-27` and sends the current price to your Telegram bot from your Mac.
 
 ## What it does
 
@@ -15,6 +15,13 @@ This script watches the Scoot price on Trip.com for a round trip from `SIN` to `
 
 ```bash
 python3 trip_price_monitor.py --once
+```
+
+## Local Mac setup
+
+```bash
+python3 -m pip install -r requirements.txt
+python3 -m playwright install chromium
 ```
 
 ## Run continuously
@@ -39,40 +46,15 @@ After that first message, the script will discover your private chat ID automati
 
 ## Environment variables
 
-You can configure the monitor without editing code:
+If you do not want to save the token or chat ID in `.telegram_bot_config.json`, you can provide them with environment variables:
 
 ```bash
 export TRIP_ALERT_TELEGRAM_TOKEN='your-bot-token'
 export TRIP_ALERT_TELEGRAM_CHAT_ID='your-chat-id'
-export TRIP_ALERT_INTERVAL_MINUTES='1'
-export TRIP_ALERT_DATA_DIR='/var/data'
 ```
 
-Optional route overrides:
+## Notes
 
-```bash
-export TRIP_ALERT_ORIGIN='SIN'
-export TRIP_ALERT_DESTINATION='KMG'
-export TRIP_ALERT_DEPART_DATE='2026-07-18'
-export TRIP_ALERT_RETURN_DATE='2026-07-27'
-```
-
-`TRIP_ALERT_DATA_DIR` tells the script where to keep `.trip_price_state.json` and `.telegram_bot_config.json`. On Render, set it to `/var/data` and mount your persistent disk there.
-
-## Deploy on Render
-
-1. Rotate your Telegram bot token first if the old one was shared anywhere.
-2. Push this folder to GitHub.
-3. In Render, click `New +` and create a `Background Worker`.
-4. Connect your GitHub repo.
-5. Choose the repo branch and let Render use the included `Dockerfile`.
-6. In `Environment`, add:
-   - `TRIP_ALERT_TELEGRAM_TOKEN`
-   - `TRIP_ALERT_TELEGRAM_CHAT_ID`
-   - `TRIP_ALERT_INTERVAL_MINUTES=1`
-   - `TRIP_ALERT_DATA_DIR=/var/data`
-7. In `Disks`, add a persistent disk and mount it at `/var/data`.
-8. Deploy the worker.
-9. Stop the copy running on your laptop so only one bot instance is polling Telegram updates.
-
-If you do not set `TRIP_ALERT_TELEGRAM_CHAT_ID`, deploy first and then send `/start` to the bot once so it can discover your private chat.
+- The monitor only runs while your Mac is on, connected to the internet, and the script process is still running.
+- State is stored locally in `.trip_price_state.json`.
+- Bot settings are stored locally in `.telegram_bot_config.json`.
